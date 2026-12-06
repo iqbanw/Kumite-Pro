@@ -1,0 +1,150 @@
+@import "tailwindcss";
+
+@theme {
+  /* Kippo Colors */
+  --color-kippo-pink: #ee1f66;
+  --color-void-black: #000000;
+  --color-carbon: #29292a;
+  --color-ash: #333333;
+  --color-ghost-white: #ffffff;
+
+  /* Kippo Sole Typeface */
+  --font-source-code-pro: 'Source Code Pro', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+
+    /* Kippo Color Tokens */
+    --color-kippo-pink: #ee1f66;
+    --color-void-black: #000000;
+    --color-carbon: #29292a;
+    --color-ash: #333333;
+    --color-ghost-white: #ffffff;
+    --color-sunset-gradient: linear-gradient(to right, #ffc400, #ff33e0);
+    --color-terminal-cyan: linear-gradient(to right, #33beff, #33ffb8);
+
+    /* Kippo Spacing Scale (prefixed to avoid overriding Tailwind v4 --spacing-* scale) */
+    --kippo-space-5: 5px;
+    --kippo-space-10: 10px;
+    --kippo-space-16: 16px;
+    --kippo-space-24: 24px;
+    --kippo-space-32: 32px;
+    --kippo-space-64: 64px;
+    --kippo-space-96: 96px;
+
+    /* Kippo Layout & Radii */
+    --page-max-width: 1200px;
+    --radius-button: 10px;
+    --radius-card: 15px;
+    --radius-icon-circle: 50px;
+
+    /* Sole Monospace Typography */
+    --font-source-code-pro: 'Source Code Pro', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-display: var(--font-source-code-pro);
+    --font-body: var(--font-source-code-pro);
+    --font-mono: var(--font-source-code-pro);
+  }
+
+  html,
+  body {
+    font-family: var(--font-source-code-pro);
+    background-color: #000000;
+    color: #ffffff;
+    font-feature-settings: "zero" 1, "tnum" 1;
+    font-variant-numeric: slashed-zero tabular-nums;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: var(--font-source-code-pro);
+    font-feature-settings: "zero" 1, "tnum" 1;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-source-code-pro);
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-source-code-pro);
+    font-feature-settings: "zero" 1, "tnum" 1;
+    font-variant-numeric: slashed-zero tabular-nums;
+  }
+}
+
+/* Kippo Decorative Gradients (strictly for 1-2 atmospheric frames only) */
+.kippo-sunset-frame {
+  background: linear-gradient(to right, #ffc400, #ff33e0);
+}
+
+.kippo-terminal-cyan-bar {
+  background: linear-gradient(to right, #33beff, #33ffb8);
+}
+
+/* Custom Range Sliders harmonized with Kippo palette */
+input[type='range'].slider-aka {
+  accent-color: #ee1f66;
+}
+
+input[type='range'].slider-ao {
+  accent-color: #ffffff;
+}
+
+input[type='range'].slider-slate {
+  accent-color: #ee1f66;
+}
+
+/* Print A4 Optimization — preserves crisp white paper for Coach PDF Reports */
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  html,
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    font-size: 11px !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-break-avoid {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-page-break {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+
+  .print-container {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "KUMITE PRO — Rapot Atlet & Biomekanika Karate WKF",
+  "description": "Aplikasi sport science & rapot atlet Karate Kumite WKF untuk fase Pra-Pertandingan dan Evaluasi Pertandingan, lengkap dengan penilaian fisik, teknik dua stance, kontrol tatami, analisis stres, dan diagnosis biomekanika otot.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

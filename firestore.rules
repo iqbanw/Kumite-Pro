@@ -1,0 +1,323 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== GLOBAL PRIMITIVES ====================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Bootstrapped Head Coach verified via email_verified == true
+    function isHeadCoach() {
+      return isVerifiedUser() && request.auth.token.email == 'iqb.anwarr@gmail.com';
+    }
+
+    // Verified Coach: Head Coach OR active coach registered in /coaches/{uid}
+    function isCoach() {
+      return isHeadCoach() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/coaches/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/coaches/$(request.auth.uid)).data.active == true
+      );
+    }
+
+    // ==================== ENTITY VALIDATION BLUEPRINTS ====================
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidTimeString(val) {
+      return val is string && val.size() == 5 && val.matches('^\\d{2}:\\d{2}$');
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list &&
+        arr.size() <= maxLen &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= 80));
+    }
+
+    function isValidMatch(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'startDate', 'endDate', 'startTime', 'location',
+          'weightClasses', 'athletes', 'status', 'isPublished',
+          'createdBy', 'coachName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'category', 'startDate', 'endDate', 'startTime', 'weighInDate',
+          'location', 'tatamiInfo', 'weightClasses', 'athletes', 'coachBrief',
+          'status', 'isPublished', 'createdBy', 'coachName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        data.category in ['Kejuaraan', 'Seleksi Daerah/Nasional', 'Uji Tanding', 'Timbang Badan'] &&
+        isValidDateString(data.startDate) &&
+        isValidDateString(data.endDate) &&
+        isValidTimeString(data.startTime) &&
+        (!('weighInDate' in data) || (data.weighInDate is string && data.weighInDate.size() <= 30)) &&
+        data.location is string && data.location.size() >= 2 && data.location.size() <= 140 &&
+        (!('tatamiInfo' in data) || (data.tatamiInfo is string && data.tatamiInfo.size() <= 80)) &&
+        isValidStringList(data.weightClasses, 12) &&
+        isValidStringList(data.athletes, 20) &&
+        (!('coachBrief' in data) || (data.coachBrief is string && data.coachBrief.size() <= 600)) &&
+        data.status in ['Terjadwal', 'Berlangsung', 'Selesai'] &&
+        data.isPublished is bool &&
+        isValidId(data.createdBy) &&
+        data.coachName is string && data.coachName.size() >= 1 && data.coachName.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAthlete(data) {
+      return data.keys().hasAll([
+          'name', 'gender', 'weightClass', 'dominantStance', 'status',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'gender', 'weightClass', 'dominantStance', 'heightCm', 'weightKg',
+          'coachName', 'notes', 'status', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.gender in ['Putra', 'Putri'] &&
+        data.weightClass is string && data.weightClass.size() >= 1 && data.weightClass.size() <= 60 &&
+        data.dominantStance in ['Kiri di Depan', 'Kanan di Depan'] &&
+        (!('heightCm' in data) || data.heightCm == null || (data.heightCm is number && data.heightCm >= 80 && data.heightCm <= 240)) &&
+        (!('weightKg' in data) || data.weightKg == null || (data.weightKg is number && data.weightKg >= 20 && data.weightKg <= 180)) &&
+        (!('coachName' in data) || (data.coachName is string && data.coachName.size() <= 100)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 600)) &&
+        data.status in ['Aktif', 'Pemulihan', 'Nonaktif'] &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAthleteRecord(data, athleteId) {
+      return data.keys().hasAll([
+          'athleteId', 'eventName', 'phase', 'recordLabel', 'testDate', 'readinessIndex',
+          'matchStats', 'physical', 'techniques', 'movement', 'cardio',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'athleteId', 'eventName', 'phase', 'recordLabel', 'testDate', 'coachName',
+          'generalNotes', 'readinessIndex', 'matchStats', 'physical', 'techniques',
+          'movement', 'cardio', 'savedGamePlan', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.athleteId == athleteId &&
+        isValidId(data.athleteId) &&
+        data.eventName is string && data.eventName.size() >= 1 && data.eventName.size() <= 120 &&
+        data.phase in ['Pra-Pertandingan', 'Evaluasi Pertandingan'] &&
+        data.recordLabel is string && data.recordLabel.size() >= 3 && data.recordLabel.size() <= 180 &&
+        isValidDateString(data.testDate) &&
+        (!('coachName' in data) || (data.coachName is string && data.coachName.size() <= 100)) &&
+        (!('generalNotes' in data) || (data.generalNotes is string && data.generalNotes.size() <= 1000)) &&
+        data.readinessIndex is number && data.readinessIndex >= 0 && data.readinessIndex <= 100 &&
+        data.matchStats is map &&
+        data.physical is map &&
+        data.techniques is map &&
+        data.movement is map &&
+        data.cardio is map &&
+        (!('savedGamePlan' in data) || data.savedGamePlan == null || data.savedGamePlan is map) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCoachRegistry(data) {
+      return data.keys().hasAll(['coachName', 'email', 'active', 'addedBy', 'createdAt']) &&
+        data.keys().hasOnly(['coachName', 'email', 'active', 'addedBy', 'createdAt']) &&
+        data.coachName is string && data.coachName.size() >= 2 && data.coachName.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.active is bool &&
+        isValidId(data.addedBy) &&
+        data.createdAt is timestamp;
+    }
+
+    // ==================== /matches/{matchId} ====================
+    match /matches/{matchId} {
+      // Athletes & public visitors can read ONLY published match schedules; Coaches can read all
+      allow get: if isValidId(matchId) && (
+        existing().isPublished == true || isCoach()
+      );
+
+      // Query Enforcer: rule explicitly checks resource.data.isPublished
+      allow list: if existing().isPublished == true || isCoach();
+
+      // Only verified Coaches may create schedules
+      allow create: if isVerifiedUser() &&
+        isValidId(matchId) &&
+        isValidMatch(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isCoach();
+
+      // Validation helper wraps entire update + Action-Based affectedKeys + Terminal State lock
+      allow update: if isVerifiedUser() &&
+        isValidId(matchId) &&
+        isValidMatch(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isCoach() &&
+        (existing().status != 'Selesai' || isHeadCoach()) && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'category', 'startDate', 'endDate', 'startTime', 'weighInDate',
+            'location', 'tatamiInfo', 'weightClasses', 'athletes', 'coachBrief',
+            'status', 'isPublished', 'coachName', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'isPublished', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(matchId) && isCoach();
+    }
+
+    // ==================== /athletes/{athleteId} (UNIFIED ATHLETE DATABASE) ====================
+    match /athletes/{athleteId} {
+      allow get: if isValidId(athleteId) && isCoach();
+      allow list: if isCoach();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(athleteId) &&
+        isValidAthlete(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isCoach();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(athleteId) &&
+        isValidAthlete(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isCoach() && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'gender', 'weightClass', 'dominantStance', 'heightCm', 'weightKg',
+            'coachName', 'notes', 'status', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(athleteId) && isCoach();
+
+      // ==================== /athletes/{athleteId}/records/{recordId} ====================
+      match /records/{recordId} {
+        allow get: if isValidId(athleteId) && isValidId(recordId) && isCoach();
+        allow list: if isValidId(athleteId) && isCoach();
+
+        // Master Gate: parent /athletes/{athleteId} MUST exist before creating a record
+        allow create: if isVerifiedUser() &&
+          isValidId(athleteId) &&
+          isValidId(recordId) &&
+          isValidAthleteRecord(incoming(), athleteId) &&
+          incoming().createdBy == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isCoach() &&
+          exists(/databases/$(database)/documents/athletes/$(athleteId));
+
+        allow update: if isVerifiedUser() &&
+          isValidId(athleteId) &&
+          isValidId(recordId) &&
+          isValidAthleteRecord(incoming(), athleteId) &&
+          incoming().athleteId == existing().athleteId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isCoach() &&
+          exists(/databases/$(database)/documents/athletes/$(athleteId)) && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'eventName', 'phase', 'recordLabel', 'testDate', 'coachName',
+              'generalNotes', 'readinessIndex', 'matchStats', 'physical',
+              'techniques', 'movement', 'cardio', 'savedGamePlan', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['savedGamePlan', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedUser() && isValidId(athleteId) && isValidId(recordId) && isCoach();
+      }
+    }
+
+    // ==================== /users/{userId} (PII ISOLATED) ====================
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isHeadCoach());
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'photoURL', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // ==================== /coaches/{coachId} (RBAC REGISTRY) ====================
+    match /coaches/{coachId} {
+      allow get: if isValidId(coachId) && (isOwner(coachId) || isHeadCoach());
+      allow list: if isHeadCoach();
+
+      allow create: if isHeadCoach() &&
+        isValidId(coachId) &&
+        isValidCoachRegistry(incoming()) &&
+        incoming().addedBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if isHeadCoach() &&
+        isValidId(coachId) &&
+        isValidCoachRegistry(incoming()) &&
+        incoming().addedBy == existing().addedBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['coachName', 'email', 'active']);
+
+      allow delete: if isHeadCoach() && isValidId(coachId);
+    }
+  }
+}

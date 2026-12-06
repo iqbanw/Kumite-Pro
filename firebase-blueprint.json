@@ -1,0 +1,393 @@
+{
+  "entities": {
+    "MatchSchedule": {
+      "title": "MatchSchedule",
+      "description": "Jadwal pertandingan, seleksi, timbang badan, atau uji tanding Karate Kumite yang dikelola pelatih dan ditampilkan pada kalender atlet.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Nama kejuaraan atau agenda pertandingan"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Kejuaraan", "Seleksi Daerah/Nasional", "Uji Tanding", "Timbang Badan"],
+          "description": "Kategori agenda pertandingan"
+        },
+        "startDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10,
+          "description": "Tanggal mulai format YYYY-MM-DD"
+        },
+        "endDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10,
+          "description": "Tanggal selesai format YYYY-MM-DD"
+        },
+        "startTime": {
+          "type": "string",
+          "pattern": "^\\d{2}:\\d{2}$",
+          "maxLength": 5,
+          "description": "Jam mulai format HH:MM"
+        },
+        "weighInDate": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Info jadwal timbang badan (opsional)"
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Lokasi GOR / venue pertandingan"
+        },
+        "tatamiInfo": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Nomor tatami atau pembagian arena"
+        },
+        "weightClasses": {
+          "type": "array",
+          "description": "Daftar kelas berat standar kompetisi yang bertanding (maksimal 12 item)"
+        },
+        "athletes": {
+          "type": "array",
+          "description": "Daftar nama atlet yang dijadwalkan turun (maksimal 20 item)"
+        },
+        "coachBrief": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Instruksi persiapan, perlengkapan tanding standar kompetisi, dan target pemanasan dari pelatih"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Terjadwal", "Berlangsung", "Selesai"],
+          "description": "Status pelaksanaan jadwal"
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "True jika jadwal dipublikasikan ke dashboard kalender atlet"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pelatih pembuat jadwal"
+        },
+        "coachName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Nama tampilan pelatih"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembuatan dokumen"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembaruan terakhir"
+        }
+      },
+      "required": [
+        "title",
+        "category",
+        "startDate",
+        "endDate",
+        "startTime",
+        "location",
+        "weightClasses",
+        "athletes",
+        "status",
+        "isPublished",
+        "createdBy",
+        "coachName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Athlete": {
+      "title": "Athlete",
+      "description": "Master profil atlet dalam 1 database terpadu yang menyatukan seluruh rekam jejak Pra-Pertandingan dan Evaluasi Laga per kejuaraan.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Nama lengkap atlet"
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["Putra", "Putri"],
+          "description": "Gender atlet untuk kalibrasi norma tes fisik"
+        },
+        "weightClass": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Kelas berat standar kompetisi"
+        },
+        "dominantStance": {
+          "type": "string",
+          "enum": ["Kiri di Depan", "Kanan di Depan"],
+          "description": "Kuda-kuda dominan atlet"
+        },
+        "heightCm": {
+          "type": "number",
+          "description": "Tinggi badan aktual dalam cm (opsional)"
+        },
+        "weightKg": {
+          "type": "number",
+          "description": "Berat badan aktual dalam kg (opsional)"
+        },
+        "coachName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Nama pelatih utama atlet (opsional)"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Catatan jangka panjang profil atlet (opsional)"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Aktif", "Pemulihan", "Nonaktif"],
+          "description": "Status keaktifan atlet di dojo"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pelatih pembuat data atlet"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembuatan dokumen"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembaruan terakhir"
+        }
+      },
+      "required": [
+        "name",
+        "gender",
+        "weightClass",
+        "dominantStance",
+        "status",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AthleteRecord": {
+      "title": "AthleteRecord",
+      "description": "Rekam jejak penilaian per pertandingan milik satu atlet (contoh: Pra-Open Daerah Yasfi & Laga-Open Daerah Yasfi) pada subkoleksi /athletes/{athleteId}/records/{recordId}.",
+      "type": "object",
+      "properties": {
+        "athleteId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID atlet induk pada /athletes/{athleteId}"
+        },
+        "eventName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nama pertandingan atau event target"
+        },
+        "phase": {
+          "type": "string",
+          "enum": ["Pra-Pertandingan", "Evaluasi Pertandingan"],
+          "description": "Fase rekam jejak (Pra atau Laga)"
+        },
+        "recordLabel": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180,
+          "description": "Label rekam jejak unik seperti Pra-Open Daerah Yasfi atau Laga-Open Daerah Yasfi"
+        },
+        "testDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10,
+          "description": "Tanggal penilaian format YYYY-MM-DD"
+        },
+        "coachName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Nama pelatih penilai (opsional)"
+        },
+        "generalNotes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Catatan umum pelatih pada pertandingan ini (opsional)"
+        },
+        "readinessIndex": {
+          "type": "number",
+          "description": "Indeks kesiapan tanding 0-100 untuk grafik progresi"
+        },
+        "matchStats": {
+          "type": "object",
+          "description": "Statistik poin Yuko, Waza-Ari, Ippon, kebobolan, pelanggaran, dan Senshu"
+        },
+        "physical": {
+          "type": "object",
+          "description": "Hasil 8 tes fisik spesifik Kumite"
+        },
+        "techniques": {
+          "type": "object",
+          "description": "Skor 10 teknik Dominant vs Weak Stance"
+        },
+        "movement": {
+          "type": "object",
+          "description": "Skor 8 indikator pergerakan tatami & game control"
+        },
+        "cardio": {
+          "type": "object",
+          "description": "Data cardio, fatigue-performance shift, dan profil stres"
+        },
+        "savedGamePlan": {
+          "type": "object",
+          "description": "Game Plan tersimpan dari AI Coach atau engine sport science (opsional)"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pelatih pembuat rekam jejak"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembuatan dokumen"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp pembaruan terakhir"
+        }
+      },
+      "required": [
+        "athleteId",
+        "eventName",
+        "phase",
+        "recordLabel",
+        "testDate",
+        "readinessIndex",
+        "matchStats",
+        "physical",
+        "techniques",
+        "movement",
+        "cardio",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil privat akun pengguna yang terautentikasi (PII terisolasi hanya untuk pemilik akun).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "CoachRegistry": {
+      "title": "CoachRegistry",
+      "description": "Daftar UID pelatih terverifikasi yang hanya boleh ditulis oleh Head Coach / Admin.",
+      "type": "object",
+      "properties": {
+        "coachName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["coachName", "email", "active", "addedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchSchedule" },
+      "description": "Koleksi jadwal pertandingan Kumite Pro. Atlet dapat membaca jadwal berstatus isPublished == true; hanya Pelatih terverifikasi yang dapat membuat, mengubah, atau menghapus."
+    },
+    "/athletes/{athleteId}": {
+      "schema": { "$ref": "#/entities/Athlete" },
+      "description": "Database master atlet terpadu. Hanya Pelatih terverifikasi yang dapat membaca, menambah, mengubah, atau menghapus profil atlet."
+    },
+    "/athletes/{athleteId}/records/{recordId}": {
+      "schema": { "$ref": "#/entities/AthleteRecord" },
+      "description": "Subkoleksi rekam jejak penilaian Pra-Pertandingan & Evaluasi Laga per pertandingan milik atlet terkait. Wajib terikat pada parent /athletes/{athleteId} dan hanya dapat diakses Pelatih terverifikasi."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil privat akun terautentikasi. Hanya dapat dibaca/diubah oleh pemilik akun sendiri (PII isolation)."
+    },
+    "/coaches/{coachId}": {
+      "schema": { "$ref": "#/entities/CoachRegistry" },
+      "description": "Registri RBAC pelatih terverifikasi. Hanya Head Coach terverifikasi yang dapat menambah atau mencabut akses pelatih."
+    }
+  }
+}

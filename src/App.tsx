@@ -4,7 +4,6 @@ import type {
   AthleteReport,
   AthleteStatus,
   DominantStance,
-  GamePlanResult,
   Gender,
   ReportPhase
 } from './types/kumite';
@@ -35,6 +34,8 @@ import {
   deleteAthleteAndRecordsInFirestore,
   deleteAthleteRecordInFirestore,
   fetchCoachAthleteDatabase,
+  subscribeAthleteRecordsInFirestore,
+  subscribeAthletesInFirestore,
   upsertAthleteInFirestore,
   upsertAthleteRecordInFirestore
 } from './services/athleteFirestore';
@@ -101,43 +102,94 @@ export default function App() {
     }
   }, [isCoach, activeTab]);
 
-  // One-time Firestore hydrate when authenticated as Coach
+  // Real-time Firestore sync when authenticated as Coach:
+  // 1) Initial full hydrate + live /athletes subscription
   useEffect(() => {
     if (!isCoach || !user?.uid) {
       fetchedCoachUidRef.current = null;
       return;
     }
-    if (fetchedCoachUidRef.current === user.uid) return;
-    fetchedCoachUidRef.current = user.uid;
 
     let cancelled = false;
-    (async () => {
-      try {
-        const remote = await fetchCoachAthleteDatabase();
-        if (cancelled) return;
-        if (remote.athletes.length > 0 || remote.records.length > 0) {
-          setReports((prevReports) => {
-            const mergedMap = new Map<string, AthleteReport>(prevReports.map((r) => [r.id, r]));
-            for (const rec of remote.records) {
-              mergedMap.set(rec.id, rec);
-            }
-            const mergedReports = Array.from(mergedMap.values());
-            setAthletes((prevAthletes) =>
-              deriveAthletesFromReports(mergedReports, [...prevAthletes, ...remote.athletes])
-            );
-            return mergedReports;
-          });
-          setCloudSyncStatus(`Sinkron Cloud (${remote.athletes.length} atlet)`);
+    if (fetchedCoachUidRef.current !== user.uid) {
+      fetchedCoachUidRef.current = user.uid;
+      (async () => {
+        try {
+          const remote = await fetchCoachAthleteDatabase();
+          if (cancelled) return;
+          if (remote.athletes.length > 0 || remote.records.length > 0) {
+            setReports((prevReports) => {
+              const mergedMap = new Map<string, AthleteReport>(prevReports.map((r) => [r.id, r]));
+              for (const rec of remote.records) {
+                mergedMap.set(rec.id, rec);
+              }
+              const mergedReports = Array.from(mergedMap.values());
+              setAthletes((prevAthletes) =>
+                deriveAthletesFromReports(mergedReports, [...prevAthletes, ...remote.athletes])
+              );
+              return mergedReports;
+            });
+            setCloudSyncStatus(`Live Firestore (${remote.athletes.length} atlet)`);
+          }
+        } catch {
+          // Keep local cache cleanly if Firestore is empty or offline
         }
-      } catch {
-        // Keep local cache silently if Firestore is empty or offline
+      })();
+    }
+
+    const unsubscribeAthletes = subscribeAthletesInFirestore(
+      (remoteAthletes) => {
+        if (cancelled || remoteAthletes.length === 0) return;
+        setAthletes((prev) => {
+          const merged = new Map<string, AthleteMaster>(prev.map((a) => [a.id, a]));
+          for (const ath of remoteAthletes) {
+            merged.set(ath.id, ath);
+          }
+          return Array.from(merged.values()).sort((a, b) => a.name.localeCompare(b.name, 'id-ID'));
+        });
+        setCloudSyncStatus(`Live Firestore (${remoteAthletes.length} atlet)`);
+      },
+      () => {
+        // Non-blocking: local cache remains available
       }
-    })();
+    );
 
     return () => {
       cancelled = true;
+      unsubscribeAthletes();
     };
   }, [isCoach, user?.uid]);
+
+  const activeAthlete = useMemo(
+    () => athletes.find((a) => a.id === activeReport?.athleteId) ?? null,
+    [athletes, activeReport?.athleteId]
+  );
+
+  // 2) Live /athletes/{activeAthleteId}/records subscription for real-time report updates
+  useEffect(() => {
+    if (!isCoach || !user?.uid || !activeAthlete) return;
+
+    const unsubscribeRecords = subscribeAthleteRecordsInFirestore(
+      activeAthlete,
+      (remoteRecords) => {
+        if (remoteRecords.length === 0) return;
+        setReports((prev) => {
+          const merged = new Map<string, AthleteReport>(prev.map((r) => [r.id, r]));
+          for (const rec of remoteRecords) {
+            merged.set(rec.id, rec);
+          }
+          return Array.from(merged.values());
+        });
+      },
+      () => {
+        // Non-blocking: local cache remains available
+      }
+    );
+
+    return () => {
+      unsubscribeRecords();
+    };
+  }, [isCoach, user?.uid, activeAthlete?.id]);
 
   const scheduleCloudUpsert = (athlete: AthleteMaster | undefined, report: AthleteReport) => {
     if (!isCoach || !user?.uid || !athlete) return;
@@ -454,13 +506,6 @@ export default function App() {
     }
   };
 
-  const handleSaveGamePlan = (plan: GamePlanResult) => {
-    handleUpdateActiveReport((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      savedGamePlan: plan
-    }));
-  };
 
   const handleApplyDropOffToReport = (dropOffPct: number) => {
     handleUpdateActiveReport((prev) => ({
@@ -542,7 +587,6 @@ export default function App() {
               report={activeReport}
               analytics={analytics}
               canDelete={reports.length > 1}
-              onSaveGamePlan={handleSaveGamePlan}
               onDeleteReport={handleDeleteActive}
               onGoToInput={() => setActiveTab('input')}
             />

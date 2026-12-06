@@ -84,7 +84,7 @@ test('deterministic game plan generates structured tactical plan cleanly', () =>
   const raka = SEED_ATHLETES[0];
   const analytics = computeAthleteAnalytics(raka);
   const plan = generateDeterministicGamePlan(raka, analytics);
-  assert.equal(plan.source, 'offline');
+  assert.equal(plan.source, 'local-engine');
   assert.equal(plan.taper7Days.length, 3);
   assert.equal(plan.matchTactics.length, 3);
   assert.ok(plan.summary.includes('Raka Pratama'));

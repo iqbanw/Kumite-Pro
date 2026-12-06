@@ -5,11 +5,14 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
-  updateDoc
+  updateDoc,
+  type DocumentData,
+  type Unsubscribe
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import type { AthleteMaster, AthleteReport } from '../types/kumite';
@@ -19,6 +22,63 @@ import {
   sanitizeAthleteForFirestore,
   sanitizeRecordForFirestore
 } from '../utils/athleteDb';
+
+function mapAthleteDoc(id: string, data: DocumentData): AthleteMaster {
+  return {
+    id,
+    name: String(data.name || 'Atlet'),
+    gender: data.gender === 'Putri' ? 'Putri' : 'Putra',
+    weightClass: String(data.weightClass || '-67kg Senior Putra'),
+    dominantStance: data.dominantStance === 'Kanan di Depan' ? 'Kanan di Depan' : 'Kiri di Depan',
+    heightCm: typeof data.heightCm === 'number' ? data.heightCm : null,
+    weightKg: typeof data.weightKg === 'number' ? data.weightKg : null,
+    coachName: String(data.coachName || ''),
+    notes: String(data.notes || ''),
+    status: data.status === 'Pemulihan' || data.status === 'Nonaktif' ? data.status : 'Aktif',
+    updatedAt:
+      typeof data.updatedAt?.toDate === 'function'
+        ? data.updatedAt.toDate().toISOString()
+        : new Date().toISOString()
+  };
+}
+
+function mapRecordDoc(id: string, athlete: AthleteMaster, rd: DocumentData): AthleteReport {
+  const phase =
+    rd.phase === 'Evaluasi Pertandingan' ? 'Evaluasi Pertandingan' : 'Pra-Pertandingan';
+  const eventName = String(rd.eventName || 'Pertandingan Dojo');
+
+  return normalizeReportIdentity({
+    id,
+    athleteId: athlete.id,
+    recordLabel:
+      typeof rd.recordLabel === 'string' && rd.recordLabel.length >= 3
+        ? rd.recordLabel
+        : formatRecordLabel(phase, eventName, athlete.name),
+    updatedAt:
+      typeof rd.updatedAt?.toDate === 'function'
+        ? rd.updatedAt.toDate().toISOString()
+        : new Date().toISOString(),
+    profile: {
+      name: athlete.name,
+      gender: athlete.gender,
+      weightClass: athlete.weightClass,
+      dominantStance: athlete.dominantStance,
+      phase,
+      targetEvent: eventName,
+      testDate: String(rd.testDate || new Date().toISOString().slice(0, 10)),
+      heightCm: athlete.heightCm,
+      weightKg: athlete.weightKg,
+      coachName: String(rd.coachName || athlete.coachName || ''),
+      generalNotes: String(rd.generalNotes || '')
+    },
+    matchStats: rd.matchStats,
+    physical: rd.physical,
+    techniques: rd.techniques,
+    movement: rd.movement,
+    cardio: rd.cardio,
+    savedGamePlan: null
+  });
+}
 
 export async function fetchCoachAthleteDatabase(): Promise<{
   athletes: AthleteMaster[];
@@ -33,24 +93,7 @@ export async function fetchCoachAthleteDatabase(): Promise<{
     const records: AthleteReport[] = [];
 
     for (const docSnap of athSnap.docs) {
-      const data = docSnap.data();
-      const athlete: AthleteMaster = {
-        id: docSnap.id,
-        name: String(data.name || 'Atlet'),
-        gender: data.gender === 'Putri' ? 'Putri' : 'Putra',
-        weightClass: String(data.weightClass || '-67kg Senior Putra'),
-        dominantStance: data.dominantStance === 'Kanan di Depan' ? 'Kanan di Depan' : 'Kiri di Depan',
-        heightCm: typeof data.heightCm === 'number' ? data.heightCm : null,
-        weightKg: typeof data.weightKg === 'number' ? data.weightKg : null,
-        coachName: String(data.coachName || ''),
-        notes: String(data.notes || ''),
-        status:
-          data.status === 'Pemulihan' || data.status === 'Nonaktif' ? data.status : 'Aktif',
-        updatedAt:
-          typeof data.updatedAt?.toDate === 'function'
-            ? data.updatedAt.toDate().toISOString()
-            : new Date().toISOString()
-      };
+      const athlete = mapAthleteDoc(docSnap.id, docSnap.data());
       athletes.push(athlete);
 
       const recPath = `athletes/${athlete.id}/records`;
@@ -58,43 +101,7 @@ export async function fetchCoachAthleteDatabase(): Promise<{
       const recSnap = await getDocs(recQuery);
 
       for (const rDoc of recSnap.docs) {
-        const rd = rDoc.data();
-        const phase =
-          rd.phase === 'Evaluasi Pertandingan' ? 'Evaluasi Pertandingan' : 'Pra-Pertandingan';
-        const eventName = String(rd.eventName || 'Pertandingan Dojo');
-        records.push(
-          normalizeReportIdentity({
-            id: rDoc.id,
-            athleteId: athlete.id,
-            recordLabel:
-              typeof rd.recordLabel === 'string' && rd.recordLabel.length >= 3
-                ? rd.recordLabel
-                : formatRecordLabel(phase, eventName, athlete.name),
-            updatedAt:
-              typeof rd.updatedAt?.toDate === 'function'
-                ? rd.updatedAt.toDate().toISOString()
-                : new Date().toISOString(),
-            profile: {
-              name: athlete.name,
-              gender: athlete.gender,
-              weightClass: athlete.weightClass,
-              dominantStance: athlete.dominantStance,
-              phase,
-              targetEvent: eventName,
-              testDate: String(rd.testDate || new Date().toISOString().slice(0, 10)),
-              heightCm: athlete.heightCm,
-              weightKg: athlete.weightKg,
-              coachName: String(rd.coachName || athlete.coachName || ''),
-              generalNotes: String(rd.generalNotes || '')
-            },
-            matchStats: rd.matchStats,
-            physical: rd.physical,
-            techniques: rd.techniques,
-            movement: rd.movement,
-            cardio: rd.cardio,
-            savedGamePlan: rd.savedGamePlan ?? null
-          })
-        );
+        records.push(mapRecordDoc(rDoc.id, athlete, rDoc.data()));
       }
     }
 
@@ -102,6 +109,51 @@ export async function fetchCoachAthleteDatabase(): Promise<{
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, athletesPath);
   }
+}
+
+export function subscribeAthletesInFirestore(
+  onUpdate: (athletes: AthleteMaster[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const athletesPath = 'athletes';
+  const athQuery = query(collection(db, athletesPath), orderBy('name', 'asc'), limit(60));
+  return onSnapshot(
+    athQuery,
+    (snap) => {
+      const list = snap.docs.map((docSnap) => mapAthleteDoc(docSnap.id, docSnap.data()));
+      onUpdate(list);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, athletesPath);
+      } catch (wrapped) {
+        if (onError) onError(wrapped as Error);
+      }
+    }
+  );
+}
+
+export function subscribeAthleteRecordsInFirestore(
+  athlete: AthleteMaster,
+  onUpdate: (records: AthleteReport[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const recPath = `athletes/${athlete.id}/records`;
+  const recQuery = query(collection(db, recPath), orderBy('testDate', 'desc'), limit(40));
+  return onSnapshot(
+    recQuery,
+    (snap) => {
+      const list = snap.docs.map((rDoc) => mapRecordDoc(rDoc.id, athlete, rDoc.data()));
+      onUpdate(list);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, recPath);
+      } catch (wrapped) {
+        if (onError) onError(wrapped as Error);
+      }
+    }
+  );
 }
 
 export async function upsertAthleteInFirestore(

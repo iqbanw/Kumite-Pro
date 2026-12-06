@@ -2,14 +2,11 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useReactToPrint } from 'react-to-print';
 import {
   AlertTriangle,
-  Bot,
-  CheckCircle2,
   ClipboardEdit,
+  Compass,
   Flame,
-  Loader2,
   Printer,
   ShieldCheck,
-  Sparkles,
   Trash2,
   TrendingDown,
   TrendingUp
@@ -29,7 +26,7 @@ import {
   XAxis,
   YAxis
 } from 'recharts';
-import type { AthleteAnalytics, AthleteReport, GamePlanResult } from '../types/kumite';
+import type { AthleteAnalytics, AthleteReport } from '../types/kumite';
 import { MOVEMENT_META, STRESS_PROFILES, TECHNIQUE_META } from '../data/sopData';
 import { generateDeterministicGamePlan } from '../utils/scoring';
 import { formatRecordLabel } from '../utils/athleteDb';
@@ -38,35 +35,18 @@ interface DashboardReportProps {
   report: AthleteReport;
   analytics: AthleteAnalytics;
   canDelete: boolean;
-  onSaveGamePlan: (plan: GamePlanResult) => void;
   onDeleteReport: () => void;
   onGoToInput: () => void;
-}
-
-function isValidGamePlan(plan: GamePlanResult | null | undefined): plan is GamePlanResult {
-  return Boolean(
-    plan &&
-      typeof plan.summary === 'string' &&
-      plan.summary.trim().length > 0 &&
-      Array.isArray(plan.taper7Days) &&
-      plan.taper7Days.length > 0 &&
-      Array.isArray(plan.matchTactics) &&
-      plan.matchTactics.length > 0
-  );
 }
 
 export const DashboardReport: React.FC<DashboardReportProps> = ({
   report,
   analytics,
   canDelete,
-  onSaveGamePlan,
   onDeleteReport,
   onGoToInput
 }) => {
   const printRef = useRef<HTMLDivElement | null>(null);
-  const gamePlanRef = useRef<HTMLElement | null>(null);
-  const [isGeneratingPlan, setIsGeneratingPlan] = useState(false);
-  const [planNotice, setPlanNotice] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const safeFileName = `Rapot-Kumite-${report.profile.name.replace(/\s+/g, '-')}-${report.profile.testDate}`;
@@ -82,57 +62,10 @@ export const DashboardReport: React.FC<DashboardReportProps> = ({
     `
   });
 
-  const automaticBaselinePlan = useMemo(
+  const activePlan = useMemo(
     () => generateDeterministicGamePlan(report, analytics),
     [report, analytics]
   );
-
-  const activePlan = isValidGamePlan(report.savedGamePlan)
-    ? report.savedGamePlan
-    : automaticBaselinePlan;
-  const isAiPlan = isValidGamePlan(report.savedGamePlan) && report.savedGamePlan.source === 'gemini';
-
-  const handleGenerateGamePlan = async (shouldScroll = false) => {
-    setIsGeneratingPlan(true);
-    setPlanNotice(null);
-
-    if (shouldScroll) {
-      gamePlanRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 45000);
-
-    try {
-      const response = await fetch('/api/gameplan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ report, analytics }),
-        signal: controller.signal
-      });
-
-      if (!response.ok) {
-        throw new Error(`Status ${response.status}`);
-      }
-
-      const data = (await response.json()) as GamePlanResult;
-      if (!isValidGamePlan(data)) {
-        throw new Error('Respons Game Plan kosong');
-      }
-
-      onSaveGamePlan(data);
-      setPlanNotice('Game Plan berhasil diperbarui oleh AI Coach.');
-    } catch {
-      const fallbackPlan = generateDeterministicGamePlan(report, analytics);
-      onSaveGamePlan(fallbackPlan);
-      setPlanNotice(
-        'Mode sport science lokal aktif — Game Plan disusun otomatis dari metrik atlet.'
-      );
-    } finally {
-      window.clearTimeout(timeoutId);
-      setIsGeneratingPlan(false);
-    }
-  };
 
   const radarData = [
     { pillar: 'Fisik', nilai: analytics.physicalAvg ?? 0, fullMark: 100 },
@@ -206,24 +139,10 @@ export const DashboardReport: React.FC<DashboardReportProps> = ({
 
           <button
             type="button"
-            onClick={() => handleGenerateGamePlan(true)}
-            disabled={isGeneratingPlan}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] bg-[#ee1f66] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#ffffff] transition-colors hover:bg-[#ee1f66]/85 disabled:opacity-60 whitespace-nowrap"
-          >
-            {isGeneratingPlan ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Bot className="h-4 w-4" />
-            )}
-            <span>{isGeneratingPlan ? 'MENYUSUN GAME PLAN...' : 'GENERATE GAME PLAN AI'}</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => handlePrintPdf()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] border border-[#ffffff] bg-[#29292a] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#ffffff] transition-colors hover:bg-[#333333] whitespace-nowrap"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] bg-[#ee1f66] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#ffffff] transition-colors hover:bg-[#ee1f66]/85 whitespace-nowrap"
           >
-            <Printer className="h-4 w-4 text-[#ee1f66]" />
+            <Printer className="h-4 w-4" />
             <span>CETAK / PDF (A4)</span>
           </button>
 
@@ -261,13 +180,6 @@ export const DashboardReport: React.FC<DashboardReportProps> = ({
             ))}
         </div>
       </div>
-
-      {planNotice && (
-        <div className="no-print flex items-center gap-2 rounded-[10px] border border-[#ee1f66] bg-[#29292a] px-4 py-2.5 text-xs font-semibold text-[#ffffff]">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#ee1f66]" />
-          <span>{planNotice}</span>
-        </div>
-      )}
 
       {/* ==================== PRINTABLE A4 REPORT CONTAINER ==================== */}
       <div
@@ -970,41 +882,22 @@ export const DashboardReport: React.FC<DashboardReportProps> = ({
           )}
         </section>
 
-        {/* 7. GAME PLAN PRA-LAGA 7 HARI & TAKTIK TANDING (ALWAYS VISIBLE) */}
-        <section
-          ref={gamePlanRef}
-          className="print-break-avoid scroll-mt-24 rounded-[15px] border border-[#ee1f66] bg-[#29292a] p-5 print:rounded-lg print:border-black print:bg-white print:p-3.5"
-        >
+        {/* 7. RENCANA TAPERING 7 HARI & TAKTIK TANDING (SPORT SCIENCE LOKAL) */}
+        <section className="print-break-avoid scroll-mt-24 rounded-[15px] border border-[#ee1f66] bg-[#29292a] p-5 print:rounded-lg print:border-black print:bg-white print:p-3.5">
           <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#333333] pb-3 print:border-black/20">
             <div className="flex items-center gap-2.5">
               <span className="flex h-8 w-8 items-center justify-center rounded-[50px] border border-[#ee1f66] bg-[#000000] text-[#ee1f66] print:border-black print:bg-white print:text-black">
-                <Bot className="h-4 w-4" />
+                <Compass className="h-4 w-4" />
               </span>
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-[#ffffff] print:text-black">
-                  GAME PLAN PRA-LAGA 7 HARI &amp; TAKTIK TANDING
+                  RENCANA TAPERING 7 HARI &amp; TAKTIK TANDING
                 </h3>
                 <p className="mt-0.5 text-[11px] text-[#ffffff]/65 print:text-black/65">
-                  {isAiPlan
-                    ? 'Disusun oleh AI Coach'
-                    : 'Rekomendasi Otomatis Sport Science — siap diperkaya AI Coach'}
+                  Dihitung otomatis secara lokal dari metrik fisik, teknik, tatami, dan biomekanika atlet
                 </p>
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={() => handleGenerateGamePlan(false)}
-              disabled={isGeneratingPlan}
-              className="no-print inline-flex min-h-[36px] items-center gap-1.5 rounded-[10px] border border-[#ffffff] bg-[#000000] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#ffffff] transition-colors hover:border-[#ee1f66] disabled:opacity-60 whitespace-nowrap"
-            >
-              {isGeneratingPlan ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#ee1f66]" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5 text-[#ee1f66]" />
-              )}
-              <span>{isGeneratingPlan ? 'MENYUSUN...' : 'PERBARUI AI COACH'}</span>
-            </button>
           </div>
 
           <p className="rounded-[15px] border border-[#333333] bg-[#000000] p-4 text-xs leading-relaxed text-[#ffffff] print:border-black print:bg-white print:text-black">

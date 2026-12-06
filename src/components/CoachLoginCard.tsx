@@ -246,7 +246,7 @@ export const CoachLoginCard: React.FC<CoachLoginCardProps> = ({
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[50px] border border-[#ffffff] bg-[#000000] text-[#ee1f66]">
                     <Check className="h-3 w-3 stroke-[3]" />
                   </span>
-                  <span>Rapot Atlet, 5 Modul Input Penilaian, Game Plan AI &amp; Cetak PDF A4</span>
+                  <span>Rapot Atlet, 5 Modul Input Penilaian &amp; Cetak PDF A4</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[50px] border border-[#ffffff] bg-[#000000] text-[#ee1f66]">

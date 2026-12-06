@@ -457,7 +457,7 @@ export function generateDeterministicGamePlan(
   ];
 
   return {
-    source: 'offline',
+    source: 'local-engine',
     generatedAt: new Date().toISOString(),
     summary,
     taper7Days,

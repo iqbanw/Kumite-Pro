@@ -98,7 +98,7 @@ export interface CardioStressData {
 }
 
 export interface GamePlanResult {
-  source: 'gemini' | 'offline';
+  source: 'local-engine';
   generatedAt: string;
   summary: string;
   taper7Days: string[];

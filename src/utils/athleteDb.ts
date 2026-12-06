@@ -352,7 +352,7 @@ export function sanitizeRecordForFirestore(report: AthleteReport, athleteId: str
     techniques: normalized.techniques,
     movement: normalized.movement,
     cardio: normalized.cardio,
-    savedGamePlan: normalized.savedGamePlan ?? null,
+    savedGamePlan: null,
     createdBy: uid
   };
 }
